@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NETZLIX v4.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background-color: #141414; color: white; font-family: 'Helvetica', sans-serif; margin: 0; overflow-x: hidden; }
+        .netflix-red { color: #E50914; }
+        .bg-netflix { background-color: #E50914; }
+        
+        /* Smooth Entry Screen */
+        #entry-screen { background: radial-gradient(circle, #2b2b2b 0%, #000000 100%); }
+        
+        /* Movie Cards */
+        .movie-card { transition: all 0.3s ease; flex-shrink: 0; position: relative; cursor: pointer; }
+        .movie-card:hover { transform: scale(1.1); z-index: 20; }
+        
+        /* Top 10 Styling */
+        .top10-rank { font-size: 90px; font-weight: 900; -webkit-text-stroke: 2px #555; color: #141414; line-height: 1; margin-right: -15px; }
+        
+        /* Hidden Scrollbar */
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        
+        /* Modal Animation */
+        .modal-up { animation: slideUp 0.4s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="entry-screen" class="fixed inset-0 z-[500] flex flex-col items-center justify-center p-6 text-center">
+        <h1 class="text-6xl font-bold text-red-600 mb-12 tracking-tighter">NETZLIX</h1>
+        <p class="text-xl mb-8">Select your mode to continue</p>
+        
+        <div class="flex flex-col md:flex-row gap-8 w-full max-w-2xl">
+            <div onclick="enterMode('viewer')" class="flex-1 bg-zinc-800 p-8 rounded-xl border-2 border-transparent hover:border-white cursor-pointer transition">
+                <i class="fa fa-user text-5xl mb-4"></i>
+                <h2 class="text-2xl font-bold">VIEWER</h2>
+                <p class="text-gray-400 text-sm mt-2">Browse and watch movies/series</p>
+            </div>
+            
+            <div onclick="enterMode('dev')" class="flex-1 bg-zinc-800 p-8 rounded-xl border-2 border-transparent hover:border-red-600 cursor-pointer transition">
+                <i class="fa fa-code text-5xl mb-4 text-red-600"></i>
+                <h2 class="text-2xl font-bold text-red-600">DEVELOPER</h2>
+                <p class="text-gray-400 text-sm mt-2">Add movies, edit links, manage posters</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="viewer-ui" class="hidden">
+        <nav class="fixed top-0 w-full z-50 p-4 bg-gradient-to-b from-black to-transparent flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-red-600">NETZLIX</h1>
+            <button onclick="location.reload()" class="bg-red-600 px-3 py-1 rounded text-sm font-bold">SWITCH MODE</button>
+        </nav>
+
+        <div id="hero" class="h-[70vh] bg-cover bg-center flex items-end p-8" style="background-image: url('https://image.tmdb.org/t/p/original/wwemzKWzjKYJFfCeiB57q3r4Bcm.jpg');">
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent"></div>
+            <div class="relative z-10">
+                <h2 class="text-5xl font-bold mb-4">Trending Now</h2>
+                <div class="flex gap-4">
+                    <button class="bg-white text-black px-8 py-2 rounded font-bold hover:bg-gray-200">Play</button>
+                    <button class="bg-zinc-600/50 text-white px-8 py-2 rounded font-bold">More Info</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 space-y-10 -mt-10 pb-20">
+            <section>
+                <h3 class="text-xl font-bold mb-4">Top 10 Movies Today</h3>
+                <div id="top10-row" class="flex overflow-x-auto hide-scroll gap-4"></div>
+            </section>
+            
+            <div id="genre-rows"></div>
+        </div>
+    </div>
+
+    <div id="dev-ui" class="hidden min-h-screen p-6">
+        <div class="flex justify-between items-center mb-10">
+            <h1 class="text-3xl font-bold">Admin <span class="text-red-600">Dashboard</span></h1>
+            <button onclick="location.reload()" class="bg-zinc-700 px-4 py-2 rounded">Exit Dev</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div class="bg-zinc-900 p-6 rounded-lg shadow-xl">
+                <h2 class="text-xl font-bold mb-6 border-b border-zinc-700 pb-2">Add Content</h2>
+                <label>Title</label><input type="text" id="dev-title" placeholder="e.g. Inception">
+                <label>Poster URL</label><input type="text" id="dev-poster" placeholder="Image URL">
+                <label>Watch Link</label><input type="text" id="dev-watch" placeholder="Video player URL">
+                <label>Trailer Link</label><input type="text" id="dev-trailer" placeholder="YouTube/Embed URL">
+                <label>Genre</label>
+                <select id="dev-genre" class="bg-zinc-800 w-full p-2 mb-4 rounded">
+                    <option>Hollywood</option><option>Bollywood</option><option>Horror</option>
+                    <option>Comedy</option><option>Fantasy</option><option>Adventure</option>
+                </select>
+                <div class="flex items-center gap-2 mb-6">
+                    <input type="checkbox" id="dev-isTop10"> <label>Mark as Top 10</label>
+                </div>
+                <button onclick="saveContent()" class="w-full bg-netflix py-3 rounded font-bold uppercase">Add to Netzlix</button>
+            </div>
+
+            <div class="bg-zinc-900 p-6 rounded-lg shadow-xl">
+                <h2 class="text-xl font-bold mb-6 border-b border-zinc-700 pb-2">Edit Library</h2>
+                <div id="edit-list" class="space-y-4 max-h-[500px] overflow-y-auto pr-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="watch-modal" class="hidden fixed inset-0 z-[600] bg-black/95 flex items-center justify-center p-4">
+        <div class="relative w-full max-w-5xl bg-[#181818] rounded-xl overflow-hidden modal-up">
+            <button onclick="closeWatch()" class="absolute top-4 right-4 text-3xl z-50">&times;</button>
+            <div id="video-container" class="aspect-video">
+                <iframe id="video-frame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
+            </div>
+            <div class="p-8">
+                <h2 id="modal-title" class="text-3xl font-bold mb-2"></h2>
+                <p id="modal-genre" class="text-green-500 font-bold mb-4"></p>
+                <div class="flex gap-4">
+                    <button id="btn-play" class="bg-white text-black px-8 py-2 rounded font-bold flex items-center gap-2">
+                        <i class="fa fa-play"></i> Watch Movie
+                    </button>
+                    <button id="btn-trailer" class="bg-zinc-700 text-white px-8 py-2 rounded font-bold flex items-center gap-2">
+                        <i class="fa fa-video"></i> Watch Trailer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Database
+        let db = JSON.parse(localStorage.getItem('netzlix_db_v4')) || [];
+
+        function enterMode(mode) {
+            if(mode === 'dev') {
+                const pass = prompt("Enter Developer Password:");
+                if(pass !== "93561221") return alert("Access Denied!");
+                document.getElementById('entry-screen').classList.add('hidden');
+                document.getElementById('dev-ui').classList.remove('hidden');
+                renderEditList();
+            } else {
+                document.getElementById('entry-screen').classList.add('hidden');
+                document.getElementById('viewer-ui').classList.remove('hidden');
+                renderViewerHome();
+            }
+        }
+
+        // DEVELOPER LOGIC
+        function saveContent() {
+            const newItem = {
+                id: Date.now(),
+                title: document.getElementById('dev-title').value,
+                poster: document.getElementById('dev-poster').value,
+                watch: document.getElementById('dev-watch').value,
+                trailer: document.getElementById('dev-trailer').value,
+                genre: document.getElementById('dev-genre').value,
+                top10: document.getElementById('dev-isTop10').checked
+            };
+            if(!newItem.title || !newItem.poster) return alert("Title and Poster are required!");
+            db.push(newItem);
+            localStorage.setItem('netzlix_db_v4', JSON.stringify(db));
+            renderEditList();
+            alert("Added Successfully!");
+        }
+
+        function deleteItem(id) {
+            db = db.filter(m => m.id !== id);
+            localStorage.setItem('netzlix_db_v4', JSON.stringify(db));
+            renderEditList();
+        }
+
+        function renderEditList() {
+            const list = document.getElementById('edit-list');
+            list.innerHTML = db.map(m => `
+                <div class="flex justify-between items-center bg-zinc-800 p-3 rounded">
+                    <div class="flex items-center gap-3">
+                        <img src="${m.poster}" class="w-10 h-10 object-cover rounded">
+                        <span>${m.title}</span>
+                    </div>
+                    <button onclick="deleteItem(${m.id})" class="text-red-500 hover:text-red-300"><i class="fa fa-trash"></i></button>
+                </div>
+            `).join('');
+        }
+
+        // VIEWER LOGIC
+        function renderViewerHome() {
+            // Render Top 10
+            const top10Row = document.getElementById('top10-row');
+            const top10s = db.filter(m => m.top10);
+            top10Row.innerHTML = top10s.map((m, i) => `
+                <div class="flex items-end movie-card" onclick="openDetails(${m.id})">
+                    <span class="top10-rank">${i+1}</span>
+                    <img src="${m.poster}" class="w-32 h-48 object-cover rounded shadow-lg">
+                </div>
+            `).join('');
+
+            // Render Genres
+            const genreRowContainer = document.getElementById('genre-rows');
+            const genres = ["Hollywood", "Bollywood", "Horror", "Comedy", "Fantasy", "Adventure"];
+            genreRowContainer.innerHTML = genres.map(g => {
+                const filtered = db.filter(m => m.genre === g);
+                if(filtered.length === 0) return '';
+                return `
+                    <section class="mb-8">
+                        <h3 class="text-xl font-bold mb-4">${g}</h3>
+                        <div class="flex overflow-x-auto hide-scroll gap-3">
+                            ${filtered.map(m => `
+                                <div class="movie-card w-36" onclick="openDetails(${m.id})">
+                                    <img src="${m.poster}" class="w-full h-52 object-cover rounded">
+                                    <p class="text-sm mt-1 truncate">${m.title}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        function openDetails(id) {
+            const movie = db.find(m => m.id === id);
+            document.getElementById('modal-title').innerText = movie.title;
+            document.getElementById('modal-genre').innerText = movie.genre + " - 98% Match";
+            document.getElementById('btn-play').onclick = () => playVideo(movie.watch);
+            document.getElementById('btn-trailer').onclick = () => playVideo(movie.trailer);
+            document.getElementById('watch-modal').classList.remove('hidden');
+        }
+
+        function playVideo(url) {
+            if(!url) return alert("Link not provided by developer!");
+            document.getElementById('video-frame').src = url;
+        }
+
+        function closeWatch() {
+            document.getElementById('watch-modal').classList.add('hidden');
+            document.getElementById('video-frame').src = "";
+        }
+    </script>
+    
+    <style>
+        input { background: #333; color: white; border: none; padding: 10px; width: 100%; border-radius: 4px; margin-bottom: 12px; }
+        label { font-size: 12px; color: #aaa; margin-bottom: 4px; display: block; text-transform: uppercase; }
+    </style>
+</body>
+</html>
